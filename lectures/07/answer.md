@@ -139,26 +139,26 @@
 2026-12-10T08:34:36.606000+00:00 2026/12/10/[$LATEST]c02b74bea5f942d687d65ce817c25c82 REPORT RequestId: 36e1ddc0-aaf1-4997-85cc-2ba8abdd7ead   Duration: 2496.61 ms    Billed Duration: 2497 ms        Memory Size: 128 MB    Max Memory Used: 90 MB
 ```
 
-- 気づき・疑問：
+- 気づき・疑問：Terraform の plan では作成だけで、Lambda の実行環境、タイムアウト、Bedrock のモデル ID と共有ロールの設定を確認できた。apply 後に認証なしの API 呼び出しは `401` になり、認証前に Lambda は呼ばれないことも確認できた。ログでは Bedrock が応答し、Lambda の実行時間は約 2.5 秒、最大メモリ使用量は 90 MB だった。
 
 ## 宿題
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
-- 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
-- AI ツールを使った箇所と、自分で確かめた範囲：
-- 気づき・疑問：
+- どこまで進んだか：基礎 / 実装
+- やったこと：Bedrock のモデルを Nova Lite から Nova Micro に変更し、Terraform の plan と apply を実施した後、Nova Lite に戻した。
+- 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：Lambda のログで Nova Lite を使い、入力 408 トークン・出力 491 トークン・実行時間 2.49661 秒を確認した。画面の URL は公開されているが、ログインした利用者だけが利用でき、API は Cognito の認証なしでは `401` になった。サインアップは無効で、`allowed_emails` に登録したアドレスだけがログインできる。構成は、CloudFront で画面を配信し、S3 に画面を保存、Cognito で認証、API Gateway が API を受け、Lambda が Bedrock を呼び、CloudWatch Logs にログを保存する。月額は、利用者 100 人 × 1 日 10 回 × 20 日 = 20,000 回、1 回 408 入力・491 出力トークンを仮定した。Amazon Bedrock の US East (N. Virginia) の Nova Lite 単価は入力 $0.06/1M トークン、出力 $0.24/1M トークンなので、推論だけで約 $2.85/月になる。Lambda、API Gateway、CloudFront、S3、CloudWatch Logs の利用料と無料利用枠は別途。
+- AI ツールを使った箇所と、自分で確かめた範囲：AWS のログイン設定、Terraform の plan・apply、エラーの確認、answer.md の記録を AI に支援してもらった。実際には、アカウントとロール、plan の作成・変更・削除件数、Lambda の設定、apply の結果、`401`、ログのトークン数・実行時間、モデル ID と `No changes` を自分で確認した。
+- 気づき・疑問：Terraform の plan を読んでから apply することで、意図しないリソースの削除や変更を防げる。AWS のリソースは Codespaces を停止しても料金が続くため、使い終わったら片付ける必要がある。
 
 ### 実装 の記録
 
 <!-- 実装まで進んだら書きます。 -->
 
-- 変更したところと理由：
-- plan の差分（最後の行と、変わるリソース）：
-- 変更の前後の結果（同じ質問での違い）：
-- 戻し方と、戻した結果：
+- 変更したところと理由：`simplechat/terraform/terraform.tfvars` の `model_id` を `us.amazon.nova-lite-v1:0` から `us.amazon.nova-micro-v1:0` に変更した。小さいモデルで、同じ機能を低コストに利用できるか確認するため。
+- plan の差分（最後の行と、変わるリソース）：`Plan: 0 to add, 1 to change, 0 to destroy.`。`aws_lambda_function.chat` の環境変数 `MODEL_ID` だけが更新された。
+- 変更の前後の結果（同じ質問での違い）：変更前は `hello` に対して AWS 環境の確認手順を案内する応答だった。変更後は Nova Micro が `Hello! How can I assist you today?` と返し、Lambda は HTTP 200 で正常に動作した。
+- 戻し方と、戻した結果：`model_id` を `us.amazon.nova-lite-v1:0` に戻し、`terraform plan -out=day7.tfplan` と `terraform apply day7.tfplan` を実行した。戻し後の plan は `0 to add, 1 to change, 0 to destroy` で、`aws_lambda_function.chat` の `MODEL_ID` のみが更新された。適用後は `terraform output -raw model_id` が `us.amazon.nova-lite-v1:0` を返し、`terraform plan` は `No changes`になった。
 
 ### 発展1 の記録
 
